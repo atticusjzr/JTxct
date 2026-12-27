@@ -144,7 +144,7 @@ class Layer {
 }
 
 // Types that don't count as dimline obstacles
-const _NON_OBSTACLE = new Set(['freetext','marking-text','compass','hydrant','refpoint','reflabel','dimline','position-mark','size-mark','pos-seg-mark','scalebar','carlabel','arrowlabel','free-arrow','roadsign']);
+const _NON_OBSTACLE = new Set(['custom','freetext','marking-text','compass','hydrant','refpoint','reflabel','dimline','position-mark','size-mark','pos-seg-mark','scalebar','carlabel','arrowlabel','free-arrow','roadsign']);
 function _isObstacle(obj) { return !_NON_OBSTACLE.has(obj.type) && !obj.specialRole; }
 
 // ── Composite ────────────────────────────────────────────
