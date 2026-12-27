@@ -270,6 +270,20 @@ placeMoto(A,rear,front); objects.push(A); composite(); saveSnap('放車');
 - **插入圖片**：生成 `type:'image'`，預設鋪滿寬度，需自行縮放。
 - **圖層面板**：刪除圖層不檢查鎖定，刪完作用層會跳到相鄰層，連按可能誤刪鎖定的頂層圖。
 
+### 自由元件 custom：工具沒有的形狀，自己畫 SVG 放上去
+
+- **什麼時候用**：現成元件拼不出來的形狀（特殊標線、路口轉角人行道、涵洞、圍籬、特殊車種外形…）。有現成元件就用現成的：路緣用 `marking-single-solid`／`marking-turn`，要量測定位的車一定用 `car`／`moto`，因為**自由元件不能量測、不能做定位、尺寸線也碰不到裡面的線**。⛔ 不要把整張圖畫成一個自由元件，使用者會沒辦法改。
+- **放上去後只能移動、等比縮放、旋轉**；不能拉變形、不能翻轉、不能改裡面的顏色。要改形狀就改 SVG 重放。
+- **程式放法**（頁面開好後，回傳建好的物件）：
+  ```js
+  await addCustomElement({ svg:'<svg viewBox="0 0 120 60">…</svg>', name:'轉角人行道', x:400, y:300, w:240, rotation:0, layerId })
+  ```
+  `x,y`＝左上角、`w`＝寬，單位是紙面 px，高度照 SVG 比例自動算；`rotation` 是弧度；`layerId` 不給就放目前圖層。SVG 不合格會丟錯，訊息寫明原因。
+- **直接寫 JSON**：`{"type":"custom","name":"轉角人行道","svg":"<svg viewBox=\"0 0 120 60\">…</svg>","x":400,"y":300,"w":240,"h":120,"rotation":0,"opacity":1,"layerId":"…"}`。`w:h` 要等於 viewBox 的寬高比，寫錯時會置中等比放進框裡，不會變形。
+- **手動**：工具列「自由元件」→ 貼上 SVG 或選 .svg 檔。
+- **SVG 要求**：一定要有 `viewBox`（或寬與高），上限 50 萬字。腳本、`foreignObject`、外部網址會被清掉；要嵌圖用 `data:image/png;base64,…`。viewBox 直接用紙面 px 當單位，`w` 填 viewBox 的寬，尺寸就跟圖上一樣大（1:100 時 1 公尺約 37.8 px）。
+- **出圖**：`cmdExportImage()` 會等自由元件載好才存，要 `await`；自己截圖前先 `await preloadObjImages()`。
+
 ## 10. 從手繪草圖畫圖的流程
 
 1. **取草圖**：案卷多為 PDF，草圖常是橫放的一頁：`pdftoppm -f N -l N -r 200 -png` 轉圖，旋轉轉正，**局部放大後再讀數字**（整頁縮圖容易讀錯小數）。

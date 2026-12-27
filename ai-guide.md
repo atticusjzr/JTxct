@@ -8,11 +8,12 @@
 
 0. 🔴 **所有東西都必須是 `objects` 裡的向量物件，⛔ 禁止把圖畫進圖層的 `data`（點陣圖）。** `data` 一律只放下面那張 1×1 透明 PNG；`objects` 陣列不能是空的。畫進 `data` 的線條在工具裡是「鉛筆筆跡」，不能選、不能移、不能量距離、定位數字也不會自動算，等於廢圖。路緣用 `marking-single-solid`／`marking-turn`、車用 `car`／`moto`、基準點用 `refpoint`＋`refline`、文字用 `freetext`，各物件欄位照抄範例 JSON 裡同類型的物件。
 0b. 🔴 **機車停等區（機慢車停等區）不是車**：草圖停止線前、車道內畫的長方框（框內常有機車圖示或寫「機車停等」「停等區」、沒有輪子、沒有車號代號 A/B/C）是路面標線，畫成 `marking-moto-zone` 放「路面標線」層，⛔ 不要畫成 `car`。判斷是不是車：有沒有標 A/B/C 代號、有沒有輪子（圓圈）或車頭方向、有沒有定位量測數字連到它；三樣都沒有就是標線。待轉區框同理（`marking-text`「待轉區」＋框線）。
+0c. **工具沒有的形狀，可以自己畫 SVG 當「自由元件」**（`type:"custom"`，欄位見 SKILL.md〈自由元件 custom〉）：放上去後能移動、等比縮放、旋轉。有現成元件就用現成的，要量測的車一律用 `car`／`moto`，⛔ 不要把整張圖畫成一個自由元件。
 1. **資料不齊就先用虛擬資料填滿。** 使用者沒給的欄位（時間、地點、單位、車牌、經過、車種、道路名稱…）一律先放明顯是假的值，例如「範例市範例區甲路與乙路口」、ABC-1234、「範例分局」，讓整張圖完整可看。回覆最後必須列出 **「虛擬資料清單」**：哪些是補的、真實值要填在哪裡。
 2. **有給的資料照抄，不准改。** 草圖上讀不清的數字列出來問，不要猜成確定值；草圖沒寫的（北方、路兩端通往哪、事故類別）先放佔位並提問。
 3. **要交兩樣東西：** (A) 可以用工具「匯入檔案」直接開的 **JSON 專案檔**，完整貼出不要省略；(B) 一張 **預覽圖**（PNG，做不到就用 SVG／HTML 畫同一張），讓人匯入前先看。
 4. **圖層固定四層**（由下到上）：底圖 `specialType:"base"` → 路面標線 → 車輛 → 頂層圖 `specialType:"top"`。時間地點、車牌清單、事故經過、表頭單位、指北針、比例尺、製圖日期都放頂層圖。
-5. **JSON 格式以下方範例為準**：`{name, activeIdx, objects:[…], layers:[{id,name,visible,opacity,data,specialType,a123}]}`；每個物件用 `layerId` 指向圖層 `id`。圖層的 `data` 填 1×1 透明 PNG 就行（**不能留空字串，否則匯入會卡住**）：
+5. **JSON 格式以下方範例為準**：`{name, scale, activeIdx, objects:[…], layers:[{id,name,visible,opacity,data,specialType,a123}]}`；`scale` 是比例尺分母（1:250 就填 250，不填會變成 1:100）；每個物件用 `layerId` 指向圖層 `id`。圖層的 `data` 填 1×1 透明 PNG 就行（**不能留空字串，否則匯入會卡住**）：
 
 ```
 data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==

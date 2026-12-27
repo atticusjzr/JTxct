@@ -1021,6 +1021,8 @@ function drawObjOnCtx(ctx, obj) {
     drawRoadsign(ctx, obj);
   } else if (obj.type === 'image') {
     drawImageObj(ctx, obj);
+  } else if (obj.type === 'custom') {
+    drawCustomObj(ctx, obj);
   } else if (obj.type === 'dimline') {
     drawDimline(ctx, obj);
   } else if (obj.type === 'carlabel') {
@@ -1140,7 +1142,7 @@ function hitHandle(pt, obj) {
   const corners = getCorners(obj);
   const isVehicle = CAR_TYPES.has(obj.type) || MOTO_TYPES.has(obj.type);
   const { disabledCorners, disabledEdges, cornerModes, disabledRotate } =
-    isVehicle ? _getCarHandleConstraints(obj) : { disabledCorners: new Set(), disabledEdges: new Set(), cornerModes: new Map(), disabledRotate: false };
+    isVehicle ? _getCarHandleConstraints(obj) : { disabledCorners: new Set(), disabledEdges: new Set(obj.type === 'custom' ? [0,1,2,3] : []), cornerModes: new Map(), disabledRotate: false };
   for (let i = 0; i < 4; i++) {
     if (disabledCorners.has(i)) continue;
     if (dist2(pt, corners[i]) <= hr*hr) return { type: 'corner', idx: i, mode: cornerModes.get(i) || null };
@@ -1263,7 +1265,7 @@ function drawSelHandles(ctx, obj) {
   {
     const isVehicle = CAR_TYPES.has(obj.type) || MOTO_TYPES.has(obj.type);
     const { disabledCorners, disabledEdges, cornerModes, disabledRotate } =
-      isVehicle ? _getCarHandleConstraints(obj) : { disabledCorners: new Set(), disabledEdges: new Set(), cornerModes: new Map(), disabledRotate: false };
+      isVehicle ? _getCarHandleConstraints(obj) : { disabledCorners: new Set(), disabledEdges: new Set(obj.type === 'custom' ? [0,1,2,3] : []), cornerModes: new Map(), disabledRotate: false };
 
     const rh = getRotHandle(obj);
     // Rotation stem
@@ -1306,7 +1308,7 @@ function drawSelHandles(ctx, obj) {
     // Edge midpoint handles (方形)
     const mids = getMidpoints(obj);
     const hs = 4 / zoom;
-    mids.forEach((m, i) => {
+    if (obj.type !== 'custom') mids.forEach((m, i) => {
       const edgeDisabled = disabledEdges.has(i);
       ctx.fillStyle   = edgeDisabled ? '#ffcdd2' : '#fff';
       ctx.strokeStyle = edgeDisabled ? '#e53935' : '#42a5f5';
@@ -3628,7 +3630,7 @@ const OBJ_TYPE_NAMES = {
   'marking-moto-zone':'機車停等區', 'marking-parking':'停車格',
   'marking-rect':'實色矩形', 'marking-text':'標字',
   'marking-arrow':'直行箭頭', 'marking-arrow-turn':'轉向箭頭', 'marking-arrow-straight-turn':'直行轉向箭頭', 'marking-arrow-three-way':'三向箭頭', 'marking-sepisle':'分隔島', 'marking-chanl':'槽化線',
-  'freetext': '文字', 'image': '圖片',
+  'freetext': '文字', 'image': '圖片', 'custom': '自由元件',
   'dimline': '尺寸線',
   'scalebar': '圖示比例尺',
   'carlabel': '車輛名稱標籤',
@@ -3672,14 +3674,14 @@ function updatePropsPanel() {
   const HAS_ROT = new Set(['car','truck','bus','semi','artic','moto','hydrant','compass',
     'marking-single-solid','marking-single-dashed','marking-dbl-solid','marking-zebra',
     'marking-grid','marking-moto-zone','marking-parking','marking-rect','marking-text',
-    'marking-arrow','marking-arrow-turn','marking-arrow-straight-turn','marking-arrow-three-way','marking-sepisle','image']);
+    'marking-arrow','marking-arrow-turn','marking-arrow-straight-turn','marking-arrow-three-way','marking-sepisle','image','custom']);
   if (HAS_ROT.has(t)) {
     const deg = Math.round(((obj.rotation || 0) * 180 / Math.PI + 360) % 360);
     rows.push(`<div class="prop-row"><label>旋轉角度</label><input type="range" min="0" max="359" step="1" value="${deg}" oninput="this.nextElementSibling.value=this.value;propSetRotationLive(this.value)" style="flex:1;min-width:0"><input type="number" id="pr-rotation" min="0" max="359" step="1" value="${deg}" style="width:44px" oninput="this.previousElementSibling.value=this.value;propSetRotationLive(this.value)" onchange="propSetRotation(this.value)"><span class="prop-val">°</span></div>`);
   }
 
   // Flip (all types except refline/reflabel/scalebar/carlabel/lines which have complex geometry or no meaning)
-  const NO_FLIP = new Set(['refline','reflabel','scalebar','carlabel','arrowlabel','free-arrow','roadsign','position-mark','size-mark','pos-seg-mark','dimline']);
+  const NO_FLIP = new Set(['custom','refline','reflabel','scalebar','carlabel','arrowlabel','free-arrow','roadsign','position-mark','size-mark','pos-seg-mark','dimline']);
   if (!NO_FLIP.has(t)) {
     const fh = !!obj.flipH, fv = !!obj.flipV;
     rows.push(`<div class="prop-row"><label>翻轉</label><div style="display:flex;gap:4px">
@@ -4078,7 +4080,7 @@ function propSetRotationLive(v) {
   composite(); markDirty();
 }
 function propToggleFlip(axis) {
-  const o = _propObj(); if (!o) return;
+  const o = _propObj(); if (!o || o.type === 'custom') return;
   if (o.type === 'marking-turn' || o.type === 'marking-chanl') {
     if (axis === 'flipH') { o.a1x = -o.a1x; o.a2x = -o.a2x; }
     else                  { o.a1y = -o.a1y; o.a2y = -o.a2y; }
@@ -4087,13 +4089,13 @@ function propToggleFlip(axis) {
     o[axis] = !o[axis];
   }
   composite(); markDirty(); saveSnap('翻轉');
-  renderProps();
+  updatePropsPanel();
 }
 function ctxFlip(axis) {
   hideCtxMenu();
   if (!selectedObjs.length) return;
   selectedObjs.forEach(i => {
-    if (!objects[i]) return;
+    if (!objects[i] || objects[i].type === 'custom') return;
     if (objects[i].type === 'marking-turn' || objects[i].type === 'marking-chanl') {
       if (axis === 'flipH') { objects[i].a1x = -objects[i].a1x; objects[i].a2x = -objects[i].a2x; }
       else                  { objects[i].a1y = -objects[i].a1y; objects[i].a2y = -objects[i].a2y; }
@@ -4103,7 +4105,7 @@ function ctxFlip(axis) {
     }
   });
   composite(); markDirty(); saveSnap('翻轉');
-  renderProps();
+  updatePropsPanel();
 }
 function propSetColor(v) {
   const o = _propObj(); if (!o) return;
@@ -4128,7 +4130,7 @@ function propSetMarkText(v) {
 function propSetMarkDir(v) {
   const o = _propObj(); if (!o || o.type !== 'marking-text') return;
   o.markDir = v; composite(); markDirty(); saveSnap('標字排列');
-  renderProps();
+  updatePropsPanel();
 }
 function propSetThickness(v) {
   const o = _propObj(); if (!o) return;
@@ -4414,6 +4416,7 @@ function resizeEdge(obj, ei, mx, my) {
 
 // ── Resize corner ─────────────────────────────────────────
 function resizeCorner(obj, ci, mx, my, shiftKey) {
+  const lockAspect = obj.type === 'custom';   // 自由元件一律等比
   const anchor = anchorWorld;
   const orig   = selectObjOrig[0];
   const R      = orig.rotation;
@@ -4425,13 +4428,18 @@ function resizeCorner(obj, ci, mx, my, shiftKey) {
 
   let nw = Math.abs(lx), nh = Math.abs(ly);
 
-  if (shiftKey) {
+  if (shiftKey || lockAspect) {
     const aspect = orig.w / orig.h;
     if (nw / nh > aspect) nh = nw / aspect; else nw = nh * aspect;
   }
 
-  nw = Math.max(20, nw);
-  nh = Math.max(20, nh);
+  if (lockAspect) {
+    const k = Math.max(1, CUSTOM_MIN / Math.min(nw, nh));
+    nw *= k; nh *= k;
+  } else {
+    nw = Math.max(20, nw);
+    nh = Math.max(20, nh);
+  }
 
   // Direction from anchor to dragged corner
   const signs = [[-1,-1],[1,-1],[1,1],[-1,1]];
@@ -5541,7 +5549,11 @@ function onMove(e) {
           syncTurnBBox(objects[idx]);
         } else {
           const origCx = orig.x + orig.w / 2, origCy = orig.y + orig.h / 2;
-          const nw = Math.max(10, orig.w * scale), nh = Math.max(10, orig.h * scale);
+          let nw = Math.max(10, orig.w * scale), nh = Math.max(10, orig.h * scale);
+          if (orig.type === 'custom') {
+            const k = Math.max(scale, CUSTOM_MIN / Math.min(orig.w, orig.h));
+            nw = orig.w * k; nh = orig.h * k;
+          }
           objects[idx].w = nw; objects[idx].h = nh;
           objects[idx].x = anchorWorld.x + (origCx - anchorWorld.x) * scale - nw / 2;
           objects[idx].y = anchorWorld.y + (origCy - anchorWorld.y) * scale - nh / 2;
@@ -6853,7 +6865,7 @@ function showCtxMenu(e) {
   }
 
   // Flip items: hide for refline/reflabel/position-mark/size-mark/pos-seg-mark/dimline/carlabel
-  const _NO_FLIP_TYPES = new Set(['refline','reflabel','scalebar','carlabel','arrowlabel','free-arrow','roadsign','position-mark','size-mark','pos-seg-mark','dimline']);
+  const _NO_FLIP_TYPES = new Set(['custom','refline','reflabel','scalebar','carlabel','arrowlabel','free-arrow','roadsign','position-mark','size-mark','pos-seg-mark','dimline']);
   const canFlip = hasObj && selectedObjs.every(i => objects[i] && !_NO_FLIP_TYPES.has(objects[i].type));
   document.getElementById('ctx-flip-sep').style.display = canFlip ? '' : 'none';
   document.getElementById('ctx-flip-h').style.display   = canFlip ? '' : 'none';
@@ -8710,6 +8722,132 @@ function drawImageObj(ctx, obj) {
   ctx.drawImage(img, obj.x, obj.y, obj.w, obj.h);
 }
 
+// ── 自由元件（custom）────────────────────────────────────
+// AI 或使用者自己畫的 SVG，整塊當一個物件：只能移動、等比縮放、旋轉。
+const CUSTOM_MIN = 4;                 // 縮放後短邊下限（px）
+const CUSTOM_MAX_LEN = 500000;        // 單一元件 SVG 字數上限
+const _customSrcCache = new Map();    // svg 原文 → 清理過的 data URL（null＝不合格）
+
+// 清掉腳本、外部連結與 foreignObject，補上尺寸；不合格就丟錯
+function _cleanCustomSvg(svg) {
+  if (typeof svg !== 'string' || !svg.trim()) throw new Error('沒有 SVG 內容');
+  if (svg.length > CUSTOM_MAX_LEN) throw new Error('SVG 太大，請簡化（上限 50 萬字）');
+  const m = svg.match(/<svg[\s\S]*<\/svg>/i);
+  if (!m) throw new Error('找不到 <svg>…</svg>');
+  let txt = m[0];
+  if (!/<svg[^>]*\sxmlns\s*=/i.test(txt)) txt = txt.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  const doc = new DOMParser().parseFromString(txt, 'image/svg+xml');
+  const root = doc.documentElement;
+  if (doc.querySelector('parsererror') || root.localName !== 'svg') throw new Error('SVG 格式有誤');
+  const badUrl = v => /url\(\s*['"]?\s*(?!#|['"]?\s*#)/i.test(v) || /@import/i.test(v);
+  [...root.querySelectorAll('*')].forEach(el => {
+    if (/^(script|foreignObject|iframe|audio|video)$/i.test(el.localName)) el.remove();
+    else if (el.localName === 'style' && badUrl(el.textContent)) el.remove();
+  });
+  [root, ...root.querySelectorAll('*')].forEach(el => [...el.attributes].forEach(a => {
+    const href = a.localName === 'href';
+    if (/^on/i.test(a.localName) || (href && !/^\s*(#|data:image\/(png|jpe?g|webp|gif);)/i.test(a.value)) || (!href && badUrl(a.value)))
+      el.removeAttributeNode(a);
+  }));
+  // 尺寸：優先 viewBox，沒有就用 width/height
+  let vb = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+  if (vb.length !== 4 || !vb.every(Number.isFinite) || vb[2] <= 0 || vb[3] <= 0) {
+    const w = parseFloat(root.getAttribute('width')), h = parseFloat(root.getAttribute('height'));
+    if (!(w > 0 && h > 0)) throw new Error('SVG 要有 viewBox，或寬與高');
+    vb = [0, 0, w, h];
+    root.setAttribute('viewBox', vb.join(' '));
+  }
+  root.setAttribute('width', vb[2]); root.setAttribute('height', vb[3]);
+  root.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  return { svg: new XMLSerializer().serializeToString(root), w: vb[2], h: vb[3] };
+}
+
+function _customSrc(svg) {
+  if (!_customSrcCache.has(svg)) {
+    let src = null;
+    try { src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(_cleanCustomSvg(svg).svg); }
+    catch (err) { console.warn('自由元件無法顯示：' + err.message); }
+    _customSrcCache.set(svg, src);
+  }
+  return _customSrcCache.get(svg);
+}
+
+function drawCustomObj(ctx, obj) {
+  const src = _customSrc(obj.svg);
+  const img = src && _getImg(src);
+  if (!img) return;
+  // 框跟圖比例不合時（手寫 JSON 寫錯）置中等比放進去，不拉變形
+  const k = Math.min(obj.w / img.width, obj.h / img.height);
+  const w = img.width * k, h = img.height * k;
+  ctx.drawImage(img, obj.x + (obj.w - w) / 2, obj.y + (obj.h - h) / 2, w, h);
+}
+
+// 給 AI 的入口：await addCustomElement({ svg, name, x, y, w, rotation, layerId })
+// x,y＝左上角、w＝寬（紙面 px），高度照 SVG 比例算；rotation 為弧度。傳回建好的物件。
+async function addCustomElement(opt = {}) {
+  const c = _cleanCustomSvg(opt.svg);
+  const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+  const layer = opt.layerId != null ? layers.find(l => l.id === opt.layerId) : layers[activeIdx];
+  if (!layer) throw new Error('找不到圖層');
+  let w = num(opt.w, 0);
+  if (!(w > 0)) w = num(opt.h, 0) > 0 ? opt.h * c.w / c.h : c.w * Math.min(1, W / c.w, H / c.h);
+  w *= Math.max(1, CUSTOM_MIN / Math.min(w, w * c.h / c.w));
+  const h = w * c.h / c.w;
+  const src = _customSrc(c.svg);
+  const img = new Image();
+  await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('SVG 畫不出來')); img.src = src; });
+  _imgCache.set(src, img);
+  const obj = {
+    type: 'custom', name: String(opt.name || '自由元件').slice(0, 40), svg: c.svg,
+    x: num(opt.x, Math.round((W - w) / 2)), y: num(opt.y, Math.round((H - h) / 2)), w, h,
+    rotation: num(opt.rotation, 0), opacity: Math.min(1, Math.max(0, num(opt.opacity, 1))),
+    layerId: layer.id,
+  };
+  objects.push(obj);
+  selectedObjs = [objects.length - 1];
+  selectObjOrig = [{ ...obj }];
+  syncSel(); composite(); markDirty(); saveSnap('新增自由元件');
+  return obj;
+}
+window.addCustomElement = addCustomElement;
+
+// 匯出圖檔前先等所有圖片與自由元件載好，免得少畫
+async function preloadObjImages() {
+  const srcs = new Set(objects.map(o => o.type === 'custom' ? _customSrc(o.svg) : o.type === 'image' ? o.src : null).filter(Boolean));
+  await Promise.all([...srcs].map(src => {
+    const c = _imgCache.get(src);
+    if (c && c !== 'loading') return null;
+    return new Promise(done => {
+      const img = new Image();
+      img.onload = () => { _imgCache.set(src, img); done(); };
+      img.onerror = done;
+      img.src = src;
+    });
+  }));
+  composite();
+}
+window.preloadObjImages = preloadObjImages;
+
+// 介面：貼上 SVG 或選 .svg 檔
+function cmdInsertCustom() {
+  openModal('加入自由元件',
+    `<p class="modal-msg" style="margin:0 0 8px">貼上 AI 畫的 SVG，或選一個 .svg 檔。放上去後可以移動、等比縮放、旋轉。</p>
+     <input type="file" id="cust-file" accept=".svg,image/svg+xml" style="margin-bottom:8px">
+     <textarea id="cust-svg" rows="8" placeholder="&lt;svg viewBox=&quot;0 0 100 60&quot;&gt;…&lt;/svg&gt;" style="width:100%;box-sizing:border-box;font-family:monospace;font-size:12px"></textarea>
+     <p id="cust-err" style="color:#e53935;font-size:12px;margin:6px 0 0"></p>`,
+    [
+      { text:'取消', cls:'btn', fn: closeModal },
+      { text:'加入', cls:'btn primary', fn: async () => {
+        try {
+          await addCustomElement({ svg: document.getElementById('cust-svg').value });
+          closeModal(); setTool('select');
+        } catch (err) { const el = document.getElementById('cust-err'); if (el) el.textContent = err.message; }
+      } },
+    ]);
+  const f = document.getElementById('cust-file');
+  if (f) f.onchange = async () => { if (f.files[0]) document.getElementById('cust-svg').value = await f.files[0].text(); };
+}
+
 function drawMarkingTurn(ctx, obj) {
   const { cx, cy, a1x, a1y, a2x, a2y, color, thickness, radius } = obj;
   const a1L = Math.sqrt(a1x**2 + a1y**2), a2L = Math.sqrt(a2x**2 + a2y**2);
@@ -9316,6 +9454,7 @@ function cmdExport() {
   const data = {
     name: projName,
     savedAt: new Date().toISOString(),
+    scale: _scale,
     activeIdx,
     objects: objects.map(o => ({...o})),
     layers: layers.map(l => ({
@@ -9431,8 +9570,8 @@ function cmdInsertImage() {
 }
 
 // ── 匯出圖檔（PNG）──────────────────────────────────────
-function cmdExportImage() {
-  composite();
+async function cmdExportImage() {
+  await preloadObjImages();
   const ec = document.createElement('canvas');
   ec.width = W; ec.height = H;
   ec.getContext('2d').drawImage(dc, CANVAS_MARGIN, CANVAS_MARGIN, W, H, 0, 0, W, H);
