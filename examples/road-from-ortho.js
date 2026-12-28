@@ -1,7 +1,6 @@
 // 範例：臺中市西屯區 市政北一路與惠中路一段（隨機挑的路口，跟任何事故無關），比例 1:400
 // python3 scripts/fetch_ortho.py 臺中市 西屯區 市政北一路 惠中路一段 --scale 400
 // python3 scripts/render.py examples/road-from-ortho.js out/範例路口 --scale 400 --ortho out/航照.png
-const dash = { type: 'marking-single-dashed' };
 
 // 1. 路緣：四個轉角都用轉彎元件，臂端直接拉到圖面邊
 corner([52, 237], [390, 237], [390, 121], 95);
@@ -35,10 +34,10 @@ for (const [x, y, w, h] of [[391, 186, 64, 28], [356, 402, 32, 58], [709, 239, 3
   poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]);
 
 // 7. 左轉待轉區（虛線導引＋前端實線）
-line(338, 340, 446, 332, dash); line(338, 372, 448, 364, dash); line(446, 332, 448, 364);
-line(740, 326, 685, 329, dash); line(740, 359, 692, 362, dash); line(685, 329, 692, 362);
-line(519, 187, 524, 234, dash); line(555, 187, 555, 227, dash); line(524, 234, 555, 227);
-line(530, 470, 530, 509, dash); line(561, 466, 563, 509, dash); line(530, 470, 561, 466);
+line(338, 340, 446, 332, shortDash); line(338, 372, 448, 364, shortDash); line(446, 332, 448, 364);
+line(740, 326, 685, 329, shortDash); line(740, 359, 692, 362, shortDash); line(685, 329, 692, 362);
+line(519, 187, 524, 234, shortDash); line(555, 187, 555, 227, shortDash); line(524, 234, 555, 227);
+line(530, 470, 530, 509, shortDash); line(561, 466, 563, 509, shortDash); line(530, 470, 561, 466);
 
 // 8. 文字、指北針、比例尺
 text('路口位置：臺中市西屯區\n市政北一路與惠中路一段口', 164, 124, { size: 13 });
