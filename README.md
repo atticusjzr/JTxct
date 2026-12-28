@@ -94,6 +94,14 @@ bash build.sh
 
 ## 給 AI 畫圖
 
+**用 Claude Code 一句話畫路口**：在 Claude Code 網頁版選這個倉，環境的網路設定允許 `overpass-api.de` 和 `wmts.nlsc.gov.tw`，然後輸入：
+
+```
+畫 臺中市西屯區 市政北一路與惠中路一段口
+```
+
+它會自己抓航照、描出路口、交 PNG 和可編輯的檔案。步驟見 [road-from-ortho.md](road-from-ortho.md)，成品範例 [examples/road-from-ortho.png](examples/road-from-ortho.png)。尺寸是照航照估的，不是現場丈量。
+
 - [ai-guide.md](ai-guide.md)：給 AI 的規則與可直接貼上的提問（資料不齊先用虛擬資料填滿、交可匯入的 JSON＋預覽圖）。
 - [SKILL.md](SKILL.md)：畫法、座標、圖層規矩與各元件參數。
 - 虛擬範例（資料全為虛構，可用工具「匯入檔案」開啟），三張合起來用到大部分元件：

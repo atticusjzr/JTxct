@@ -15,4 +15,7 @@
 *.bak
 
 # 私人設定
-CLAUDE.md
+CLAUDE.local.md
+
+# 產出（可能含案件資料）
+out/
